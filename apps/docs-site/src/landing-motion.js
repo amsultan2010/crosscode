@@ -1,29 +1,29 @@
 /* ==========================================================================
    Landing-page choreography.
 
-   Every behaviour on the page is built here, inside one gsap.matchMedia() so
-   that desktop, mobile, and reduced motion are three separate designs rather
-   than one design scaled down. main.js calls init() once, after it has wired up
-   the non-motion behaviour, and hands over a controller for the product scene so
-   the two do not both try to drive it.
+   Three intentional scroll & motion moments built inside gsap.matchMedia():
+   1. Living sync-topology <canvas> behind the hero (pauses off-screen).
+   2. Pinned, scrubbed two-checkout sync stage on desktop.
+   3. Architectural safety ledger rail + privacy TLS boundary seam on scroll.
 
-   The vocabulary is deliberately not one shared fade-up applied to everything:
-   display type is split and masked, media is clipped, rules draw themselves,
-   cards stagger, numbers and logs cascade, and the pointer is answered before
-   any click happens.
+   Zero scroll-reveal fatigue on mundane paragraphs, zero custom cursor
+   hijacking, and zero fake 3D card tilt on static text.
    ========================================================================== */
 
-import { gsap, ScrollTrigger, ScrollToPlugin, SplitText, D, E, ENTER, openStage, revealLines, revealWords } from "./motion.js";
+import {
+  gsap,
+  ScrollTrigger,
+  D,
+  E,
+  openStage,
+  initLenis,
+  revealLines,
+  revealWords,
+} from "./motion.js";
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 
-/**
- * @param {object} opts
- * @param {{ setStep(step: number|string): void, suspend(): void, resume(): void, steps: number }} [opts.scene]
- *   Controller handed over by main.js. When the pinned sequence takes the scene,
- *   it suspends the timer first so a scrubbed frame is not fighting a scheduled one.
- */
 export function init({ scene: sceneCtl } = {}) {
   const mm = gsap.matchMedia();
 
@@ -35,54 +35,48 @@ export function init({ scene: sceneCtl } = {}) {
       ok: "(prefers-reduced-motion: no-preference)",
     },
     (ctx) => {
-      const { desk, wide, hover, ok } = ctx.conditions;
+      const { desk, wide, ok } = ctx.conditions;
 
       if (!ok) {
-        // Reduced motion: every element is simply present. No travel, no scrub,
-        // no pin, and the scene renders the frame that tells the whole story.
-        gsap.set("[data-anim]", { clearProps: "all", opacity: 1, x: 0, y: 0, scale: 1, clipPath: "none" });
+        gsap.set("[data-anim]", {
+          clearProps: "all",
+          opacity: 1,
+          x: 0,
+          y: 0,
+          scale: 1,
+          clipPath: "none",
+        });
         gsap.set(".marquee-track", { opacity: 1 });
         sceneCtl?.setStep("done");
         openStage();
         return;
       }
 
-      // The staging class comes off first, before any from() is built: a from()
-      // records the element's current computed value as its destination, and
-      // while the gate is still applied that value is opacity 0. Nothing paints
-      // between here and the end of this function, so removing it early costs
-      // no flash and saves every entrance from animating to invisible.
       openStage();
+
+      const smooth = desk ? initLenis() : null;
+      const stopCanvas = buildHeroCanvas({ desk });
 
       buildHeader();
       buildHero({ desk });
+      buildStage({ sceneCtl, desk, lenis: smooth?.lenis });
       buildMarquee();
-      buildStage({ sceneCtl, desk });
-      buildSectionHeads();
-      buildFeatures();
-      buildSeals();
-      buildPricing();
-      buildInstall();
+      buildLedger();
+      buildBoundary();
       buildFaq();
       buildClose({ wide });
-      buildFooter();
-      buildAnchors();
+      buildAnchors({ lenis: smooth?.lenis });
       buildAmbient();
 
-      if (hover) {
-        buildCursor();
-        buildMagnets();
-        buildTilt();
-        buildLinkHovers();
-      }
-
       ScrollTrigger.refresh();
+
+      return () => {
+        stopCanvas?.();
+        smooth?.destroy();
+      };
     }
   );
 
-  // Fonts land after first paint and change every line box, so anything measured
-  // from layout has to be remeasured. SplitText's autoSplit handles the splits;
-  // this catches the triggers that were positioned against them.
   document.fonts?.ready.then(() => ScrollTrigger.refresh());
 
   return () => mm.revert();
@@ -94,8 +88,6 @@ function buildHeader() {
   const header = $(".site-header");
   if (!header) return;
 
-  // A hairline under the sticky bar, scrubbed against document progress. It is
-  // decorative: it reports where you are, it never carries information you need.
   const rule = document.createElement("div");
   rule.className = "scroll-rule";
   rule.setAttribute("aria-hidden", "true");
@@ -104,20 +96,136 @@ function buildHeader() {
   gsap.to(rule, {
     scaleX: 1,
     ease: E.none,
-    scrollTrigger: { start: 0, end: "max", scrub: 0.4 },
+    scrollTrigger: { start: 0, end: "max", scrub: 0.35 },
   });
 
-  // The header sits transparent over the hero and takes its border and blur only
-  // once there is content behind it to separate from.
   gsap.fromTo(
     header,
     { "--header-veil": 0 },
     {
       "--header-veil": 1,
       ease: E.none,
-      scrollTrigger: { start: 10, end: 220, scrub: 0.5 },
+      scrollTrigger: { start: 8, end: 180, scrub: 0.4 },
     }
   );
+}
+
+/* -- signature moment 1: living sync-topology canvas ---------------------- */
+
+function buildHeroCanvas({ desk }) {
+  const canvas = $(".hero-canvas");
+  if (!canvas || !desk) return null;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+
+  let width = 0;
+  let height = 0;
+  let dpr = 1;
+  let active = true;
+  let rafId = 0;
+
+  // Two subtle checkout lattices (left and right) with quiet packet pulses crossing between them.
+  const rows = 5;
+  const pulses = Array.from({ length: 4 }, (_, i) => ({
+    row: i % rows,
+    progress: i * 0.27,
+    speed: 0.0022 + (i % 3) * 0.00055,
+    dir: i % 2 === 0 ? 1 : -1,
+  }));
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    width = canvas.clientWidth;
+    height = canvas.clientHeight;
+    canvas.width = Math.max(1, Math.floor(width * dpr));
+    canvas.height = Math.max(1, Math.floor(height * dpr));
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  resize();
+  window.addEventListener("resize", resize);
+
+  const st = ScrollTrigger.create({
+    trigger: ".hero",
+    start: "top bottom",
+    end: "bottom top",
+    onToggle: (self) => {
+      active = self.isActive;
+      if (active && !rafId) rafId = requestAnimationFrame(draw);
+    },
+  });
+
+  function draw() {
+    rafId = 0;
+    if (!active) return;
+
+    ctx.clearRect(0, 0, width, height);
+
+    const leftX = width * 0.14;
+    const rightX = width * 0.86;
+    const topY = height * 0.18;
+    const gapY = (height * 0.56) / (rows - 1);
+
+    // Subtle horizontal rails connecting two checkouts
+    ctx.lineWidth = 1;
+    for (let r = 0; r < rows; r++) {
+      const y = topY + r * gapY;
+      ctx.strokeStyle = "rgba(237, 238, 242, 0.045)";
+      ctx.beginPath();
+      ctx.moveTo(leftX, y);
+      ctx.lineTo(rightX, y);
+      ctx.stroke();
+
+      // Anchor nodes on each checkout side
+      ctx.fillStyle = "rgba(237, 238, 242, 0.16)";
+      ctx.fillRect(leftX - 2, y - 2, 4, 4);
+      ctx.fillRect(rightX - 2, y - 2, 4, 4);
+    }
+
+    // Traveling sync packets
+    for (const p of pulses) {
+      p.progress += p.speed;
+      if (p.progress > 1.15) {
+        p.progress = -0.15;
+        p.row = (p.row + 1) % rows;
+        p.dir *= -1;
+      }
+
+      if (p.progress < 0 || p.progress > 1) continue;
+
+      const t = p.dir === 1 ? p.progress : 1 - p.progress;
+      const x = leftX + (rightX - leftX) * t;
+      const y = topY + p.row * gapY;
+      const alpha = Math.sin(p.progress * Math.PI) * 0.55;
+
+      const grad = ctx.createLinearGradient(x - p.dir * 56, y, x, y);
+      grad.addColorStop(0, "rgba(237, 238, 242, 0)");
+      grad.addColorStop(1, `rgba(237, 238, 242, ${alpha.toFixed(3)})`);
+
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(x - p.dir * 56, y);
+      ctx.lineTo(x, y);
+      ctx.stroke();
+
+      ctx.fillStyle = `rgba(95, 207, 142, ${(alpha * 1.15).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(x, y, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    rafId = requestAnimationFrame(draw);
+  }
+
+  rafId = requestAnimationFrame(draw);
+
+  return () => {
+    active = false;
+    if (rafId) cancelAnimationFrame(rafId);
+    window.removeEventListener("resize", resize);
+    st.kill();
+  };
 }
 
 /* -- hero ----------------------------------------------------------------- */
@@ -126,120 +234,44 @@ function buildHero({ desk }) {
   const hero = $(".hero");
   if (!hero) return;
 
-  const tl = gsap.timeline({ defaults: { ease: E.out } });
+  revealWords($(".hero h1"), { start: "top 95%", stagger: 0.032 });
+  revealLines($(".hero-lede"), { start: "top 95%", delay: 0.14, stagger: 0.06 });
 
-  // 1. The rule under the project meta draws itself from the left before
-  //    anything else moves. Its width is a variable feeding background-size, so
-  //    the line grows without the two links sitting on it being squashed.
-  tl.set(".meta-row", { opacity: 1 }, 0)
-    .fromTo(".meta-row", { "--rule": 0 }, { "--rule": 1, duration: D.mid, ease: E.out }, 0)
-    .from(".meta-item", { yPercent: 60, opacity: 0, duration: D.mid, stagger: 0.07 }, 0.12);
+  gsap.from([".hero-action-row", ".hero-provenance"], {
+    y: 16,
+    opacity: 0,
+    duration: D.mid,
+    stagger: 0.07,
+    delay: 0.24,
+    ease: E.out,
+  });
 
-  // 2. The display headline is split to words inside line masks and lifted out
-  //    from below, with a touch of rotation so the cascade has a direction.
-  revealWords($(".hero h1"), { start: "top 95%", stagger: 0.035 });
-
-  // 3. The lede is split to lines, not words: it is a sentence, and a per-word
-  //    cascade on a sentence reads as a gimmick rather than as emphasis.
-  revealLines($(".hero-lede"), { start: "top 95%", delay: 0.18, stagger: 0.07 });
-
-  // 4. Everything below the fold line of the hero rises together on a tight
-  //    stagger, which reads as one block arriving rather than six things.
-  tl.from(
-    [".hero-byline", ".hero-actions", ".hero-foot"],
-    { y: 22, opacity: 0, duration: D.mid, stagger: 0.08 },
-    0.45
-  );
-
-  // 5. The command bar wipes open rather than fading: it is a piece of terminal
-  //    chrome, and a wipe is the gesture a terminal makes.
-  tl.from(
-    ".hero-cmd",
-    { clipPath: "inset(0 100% 0 0)", opacity: 1, duration: D.slow, ease: E.out },
-    0.5
-  ).from(".hero-cmd > *", { opacity: 0, duration: D.base, stagger: 0.08 }, 0.85);
-
-  // 6. Parallax rate one of three: the graph paper behind the hero drifts slower
-  //    than the copy on top of it and dims as it goes.
   if (desk) {
     gsap.to(".hero-grid", {
-      yPercent: 16,
-      opacity: 0.35,
+      yPercent: 14,
+      opacity: 0.25,
       ease: E.none,
       scrollTrigger: { trigger: hero, start: "top top", end: "bottom top", scrub: 0.6 },
     });
   }
 }
 
-/* -- the marquee ---------------------------------------------------------- */
+/* -- signature moment 2: pinned scrubbed two-checkout stage --------------- */
 
-function buildMarquee() {
-  const track = $(".marquee-track");
-  if (!track) return;
-
-  // A seamless loop needs two copies of the content and a tween that travels
-  // exactly half the track. The clone is hidden from assistive technology so the
-  // agent names are announced once, not twice.
-  const clone = track.cloneNode(true);
-  clone.setAttribute("aria-hidden", "true");
-  for (const el of clone.children) el.setAttribute("aria-hidden", "true");
-  while (clone.firstChild) track.appendChild(clone.firstChild);
-
-  gsap.set(track, { opacity: 1 });
-
-  const loop = gsap.to(track, {
-    xPercent: -50,
-    duration: 38,
-    ease: E.none,
-    repeat: -1,
-  });
-
-  // Off-screen it should not be burning frames, and hovering it slows rather
-  // than stops, so the row still reads as live while you look at it.
-  ScrollTrigger.create({
-    trigger: track,
-    start: "top bottom",
-    end: "bottom top",
-    onToggle: (self) => (self.isActive ? loop.play() : loop.pause()),
-  });
-
-  const marquee = track.closest(".marquee");
-  marquee?.addEventListener("pointerenter", () => gsap.to(loop, { timeScale: 0.25, duration: D.base }));
-  marquee?.addEventListener("pointerleave", () => gsap.to(loop, { timeScale: 1, duration: D.base }));
-}
-
-/* -- the pinned set piece -------------------------------------------------- */
-
-function buildStage({ sceneCtl, desk }) {
+function buildStage({ sceneCtl, desk, lenis }) {
   const stage = $(".stage");
   const scene = $("#scene");
   if (!stage || !scene) return;
 
-  // The stage itself arrives as media: clipped open from the bottom with the
-  // panels overscaled behind the clip, so it uncovers rather than fades.
   gsap.from(stage, {
-    clipPath: "inset(0 0 100% 0)",
-    duration: D.epic,
-    ease: E.out,
-    scrollTrigger: { trigger: stage, start: "top 88%", once: true },
-  });
-  gsap.from(".scene-grid", {
-    scale: 1.06,
-    duration: D.epic,
-    ease: E.out,
-    scrollTrigger: { trigger: stage, start: "top 88%", once: true },
-  });
-  gsap.from(".stage-tab", {
-    y: 14,
+    y: 22,
     opacity: 0,
-    duration: D.base,
-    stagger: 0.05,
-    scrollTrigger: { trigger: ".stage-tabs", start: "top 92%", once: true },
+    duration: D.slow,
+    delay: 0.34,
+    ease: E.out,
+    clearProps: "transform",
   });
 
-  // Below the desktop breakpoint the section scrolls normally and main.js keeps
-  // its timer: pinning a tall two-panel diagram on a phone costs the reader
-  // control of the page and gives nothing back.
   if (!desk || !sceneCtl) return;
 
   const wrap = stage.closest(".wrap") ?? stage;
@@ -251,12 +283,8 @@ function buildStage({ sceneCtl, desk }) {
   bar.innerHTML = "<span></span>";
   stage.appendChild(bar);
 
-  // Scroll now drives the sequence, so the timer must let go of it or a scrubbed
-  // frame and a scheduled frame will fight over the same attribute.
   sceneCtl.suspend();
 
-  // Segment weights are the timer's own step durations, so scrolling the
-  // sequence spends time on each step in the proportions it was designed with.
   const weights = sceneCtl.weights ?? [1, 1, 1, 1, 1, 1];
   const total = weights.reduce((a, b) => a + b, 0);
   const bounds = [];
@@ -271,11 +299,9 @@ function buildStage({ sceneCtl, desk }) {
   const st = ScrollTrigger.create({
     trigger: wrap,
     start: "center center",
-    end: "+=2600",
+    end: "+=2200",
     pin: true,
-    // Smoothing, so the sequence eases between steps instead of snapping to
-    // scroll ticks and reading as a stutter.
-    scrub: 0.8,
+    scrub: 0.6,
     anticipatePin: 1,
     invalidateOnRefresh: true,
     onEnter: () => gsap.to(bar, { opacity: 1, duration: D.base }),
@@ -293,452 +319,206 @@ function buildStage({ sceneCtl, desk }) {
     },
   });
 
-  // The pause button paused a timer that is no longer running, so it goes. The
-  // tabs stay useful by becoming jumps into the scroll: clicking one scrolls to
-  // where that step begins, which is the only way to reach it now.
   $(".scene-toggle", stage)?.remove();
 
   for (const tab of $$("[data-step-tab]", stage)) {
     const n = Number(tab.dataset.stepTab);
     const at = n === 0 ? 0 : (bounds[n - 1] + bounds[n]) / 2;
     tab.addEventListener("click", () => {
-      gsap.to(window, {
-        duration: D.slow,
-        ease: E.inOut,
-        scrollTo: { y: st.start + (st.end - st.start) * at, autoKill: true },
-      });
+      const targetY = st.start + (st.end - st.start) * at;
+      if (lenis) {
+        lenis.scrollTo(targetY, { duration: 0.9 });
+      } else {
+        gsap.to(window, {
+          duration: D.slow,
+          ease: E.inOut,
+          scrollTo: { y: targetY, autoKill: true },
+        });
+      }
     });
   }
 }
 
-/* -- section heads --------------------------------------------------------- */
+/* -- agent marquee -------------------------------------------------------- */
 
-function buildSectionHeads() {
-  for (const head of $$(".section-head")) {
-    const kicker = $(".kicker", head);
-    const h2 = $("h2", head);
-    const lede = $(".lede", head);
+function buildMarquee() {
+  const track = $(".marquee-track");
+  if (!track) return;
 
-    if (kicker) {
-      gsap.from(kicker, {
-        yPercent: 100,
-        opacity: 0,
-        duration: D.base,
-        scrollTrigger: { trigger: head, start: ENTER, once: true },
-      });
-    }
+  const clone = track.cloneNode(true);
+  clone.setAttribute("aria-hidden", "true");
+  for (const el of clone.children) el.setAttribute("aria-hidden", "true");
+  while (clone.firstChild) track.appendChild(clone.firstChild);
 
-    revealWords(h2, { start: ENTER, trigger: head, delay: 0.06 });
-    revealLines(lede, { start: ENTER, delay: 0.24, stagger: 0.06 });
-  }
-}
+  gsap.set(track, { opacity: 1 });
 
-/* -- features -------------------------------------------------------------- */
-
-function buildFeatures() {
-  const rows = $$(".feature-list li");
-  if (!rows.length) return;
-
-  // Batched rather than one trigger per row: the visual result is the same
-  // cascade and it is a single set of measurements instead of eight.
-  ScrollTrigger.batch(rows, {
-    start: "top 90%",
-    once: true,
-    onEnter: (batch) =>
-      gsap.from(batch, {
-        y: 34,
-        opacity: 0,
-        duration: D.mid,
-        stagger: { each: 0.06, from: "start" },
-        ease: E.out,
-      }),
+  const loop = gsap.to(track, {
+    xPercent: -50,
+    duration: 36,
+    ease: E.none,
+    repeat: -1,
   });
 
-  // The lead-in phrase of each row gets its own faster pass, so the row's first
-  // few words land before the sentence behind them settles.
-  ScrollTrigger.batch($$(".feature-list b"), {
-    start: "top 90%",
-    once: true,
-    onEnter: (batch) =>
-      gsap.from(batch, { yPercent: 40, opacity: 0, duration: D.base, stagger: 0.04 }),
-  });
-}
-
-/* -- the guarantee and privacy cards --------------------------------------- */
-
-function buildSeals() {
-  for (const grid of $$(".seal-grid")) {
-    const cards = $$(".seal", grid);
-
-    gsap.from(cards, {
-      y: 46,
-      scale: 0.985,
-      opacity: 0,
-      duration: D.mid,
-      stagger: 0.07,
-      ease: E.out,
-      scrollTrigger: { trigger: grid, start: "top 88%", once: true },
-    });
-
-    // Each card's heading rule draws itself left to right rather than appearing.
-    gsap.fromTo($$(".seal h3", grid), { "--rule": 0 }, {
-      "--rule": 1,
-      duration: D.slow,
-      stagger: 0.07,
-      delay: 0.2,
-      ease: E.out,
-      scrollTrigger: { trigger: grid, start: "top 88%", once: true },
-    });
-
-    // List items inside a card cascade after the card itself has landed.
-    for (const card of cards) {
-      const items = $$("li", card);
-      if (!items.length) continue;
-      gsap.from(items, {
-        x: -12,
-        opacity: 0,
-        duration: D.base,
-        stagger: 0.05,
-        delay: 0.25,
-        scrollTrigger: { trigger: card, start: "top 88%", once: true },
-      });
-    }
-  }
-}
-
-/* -- pricing --------------------------------------------------------------- */
-
-function buildPricing() {
-  const strip = $(".plan-strip");
-  if (!strip) return;
-
-  gsap.set(strip, { opacity: 1 });
-  gsap.fromTo(strip, { "--rule": 0 }, {
-    "--rule": 1,
-    duration: D.slow,
-    ease: E.out,
-    scrollTrigger: { trigger: strip, start: "top 90%", once: true },
+  ScrollTrigger.create({
+    trigger: track,
+    start: "top bottom",
+    end: "bottom top",
+    onToggle: (self) => (self.isActive ? loop.play() : loop.pause()),
   });
 
-  gsap.from(strip.children, {
-    y: 28,
-    opacity: 0,
-    duration: D.mid,
-    stagger: 0.08,
-    delay: 0.2,
-    scrollTrigger: { trigger: strip, start: "top 90%", once: true },
-  });
+  const marquee = track.closest(".marquee");
+  marquee?.addEventListener("pointerenter", () => gsap.to(loop, { timeScale: 0.25, duration: D.base }));
+  marquee?.addEventListener("pointerleave", () => gsap.to(loop, { timeScale: 1, duration: D.base }));
 }
 
-/* -- install --------------------------------------------------------------- */
+/* -- signature moment 3a: architectural safety ledger --------------------- */
 
-function buildInstall() {
-  for (const panel of $$("#install .install-panel")) {
-    gsap.from(panel, {
-      clipPath: "inset(0 0 100% 0)",
-      duration: D.epic,
-      ease: E.out,
-      scrollTrigger: { trigger: panel, start: "top 88%", once: true },
-    });
+function buildLedger() {
+  const ledger = $("[data-ledger]");
+  if (!ledger) return;
 
-    // The prompt reads as something being written into the panel rather than
-    // something that was always there.
-    const code = $("code", panel);
-    if (code) {
-      gsap.from(code, {
-        opacity: 0,
-        y: 16,
-        duration: D.mid,
-        delay: 0.3,
-        scrollTrigger: { trigger: panel, start: "top 88%", once: true },
-      });
-    }
-  }
-
-  const disclose = $("#install .disclose");
-  if (disclose) {
-    gsap.from(disclose, {
-      scaleY: 0.9,
-      opacity: 0,
-      transformOrigin: "top center",
-      duration: D.mid,
-      scrollTrigger: { trigger: disclose, start: "top 92%", once: true },
-    });
-  }
-}
-
-/* -- faq ------------------------------------------------------------------- */
-
-function buildFaq() {
-  const items = $$(".faq-item");
+  const fill = $(".ledger-rail-fill", ledger);
+  const items = $$(".ledger-item", ledger);
   if (!items.length) return;
 
-  ScrollTrigger.batch(items, {
-    start: "top 92%",
-    once: true,
-    onEnter: (batch) =>
-      gsap.from(batch, {
-        y: 24,
-        opacity: 0,
-        duration: D.base,
-        stagger: 0.05,
-        ease: E.out,
-      }),
+  if (fill) {
+    gsap.to(fill, {
+      scaleY: 1,
+      ease: E.none,
+      scrollTrigger: {
+        trigger: ledger,
+        start: "top 70%",
+        end: "bottom 55%",
+        scrub: 0.35,
+      },
+    });
+  }
+
+  ScrollTrigger.create({
+    trigger: ledger,
+    start: "top 68%",
+    end: "bottom 42%",
+    onEnter: () => ledger.classList.add("has-active"),
+    onEnterBack: () => ledger.classList.add("has-active"),
+    onLeave: () => {
+      ledger.classList.remove("has-active");
+      items.forEach((el) => el.classList.remove("is-active"));
+    },
+    onLeaveBack: () => {
+      ledger.classList.remove("has-active");
+      items.forEach((el) => el.classList.remove("is-active"));
+    },
   });
 
-  // <details> jumps its own height open and shut. Tweening the body height turns
-  // that jump into a movement, and the marker rotates rather than swapping glyph.
   for (const item of items) {
+    ScrollTrigger.create({
+      trigger: item,
+      start: "top 62%",
+      end: "bottom 46%",
+      onToggle: (self) => item.classList.toggle("is-active", self.isActive),
+    });
+  }
+}
+
+/* -- signature moment 3b: privacy TLS boundary seam ----------------------- */
+
+function buildBoundary() {
+  const boundary = $("[data-boundary]");
+  if (!boundary) return;
+
+  const line = $(".boundary-seam-line", boundary);
+  if (!line) return;
+
+  gsap.fromTo(
+    line,
+    { scaleY: 0 },
+    {
+      scaleY: 1,
+      ease: E.none,
+      scrollTrigger: {
+        trigger: boundary,
+        start: "top 82%",
+        end: "bottom 55%",
+        scrub: 0.4,
+      },
+    }
+  );
+}
+
+/* -- faq smooth disclosure ------------------------------------------------ */
+
+function buildFaq() {
+  for (const item of $$(".faq-item")) {
     const body = $(".faq-body", item);
     if (!body) continue;
     item.addEventListener("toggle", () => {
       gsap.killTweensOf(body);
       if (item.open) {
-        gsap.from(body, { height: 0, opacity: 0, duration: D.base, ease: E.inOut, clearProps: "height" });
+        gsap.from(body, {
+          height: 0,
+          opacity: 0,
+          duration: D.base,
+          ease: E.out,
+          clearProps: "height,opacity",
+        });
       }
     });
   }
 }
 
-/* -- closing statement ----------------------------------------------------- */
+/* -- closing statement ---------------------------------------------------- */
 
 function buildClose({ wide }) {
   const close = $(".close");
   if (!close) return;
 
-  revealWords($(".close h2"), { start: "top 88%", stagger: 0.04 });
-  revealLines($(".close .lede"), { start: "top 88%", delay: 0.2 });
+  revealWords($(".close h2"), { start: "top 86%", stagger: 0.035 });
 
-  gsap.from(".close .hero-cmd", {
-    clipPath: "inset(0 100% 0 0)",
-    duration: D.slow,
-    scrollTrigger: { trigger: close, start: "top 82%", once: true },
-  });
-
-  // Parallax rate two of three: the closing headline drifts against the section
-  // it sits in, so the last screen is not static while you read it.
   if (wide) {
     gsap.fromTo(
       ".close .wrap",
-      { yPercent: 6 },
+      { yPercent: 5 },
       {
         yPercent: -4,
         ease: E.none,
-        scrollTrigger: { trigger: close, start: "top bottom", end: "bottom top", scrub: 0.7 },
+        scrollTrigger: { trigger: close, start: "top bottom", end: "bottom top", scrub: 0.6 },
       }
     );
   }
 }
 
-/* -- footer ---------------------------------------------------------------- */
+/* -- in-page anchors ------------------------------------------------------ */
 
-function buildFooter() {
-  const grid = $(".footer-grid");
-  if (!grid) return;
-
-  gsap.from($$(".footer-brand, .footer-col", grid), {
-    y: 26,
-    opacity: 0,
-    duration: D.mid,
-    stagger: 0.07,
-    scrollTrigger: { trigger: grid, start: "top 95%", once: true },
-  });
-
-  gsap.from($$(".footer-col a", grid), {
-    opacity: 0,
-    duration: D.base,
-    stagger: 0.015,
-    delay: 0.2,
-    scrollTrigger: { trigger: grid, start: "top 95%", once: true },
-  });
-}
-
-/* -- in-page anchors ------------------------------------------------------- */
-
-function buildAnchors() {
-  // ScrollToPlugin rather than CSS scroll-behavior: a pinned section changes the
-  // document height, and ScrollTrigger knows where a target actually sits once
-  // pinning is accounted for. The CSS smooth scroll stays as the no-JS fallback.
+function buildAnchors({ lenis }) {
   for (const link of $$('a[href^="#"]')) {
     const id = link.getAttribute("href");
     if (id.length < 2 || !$(id)) continue;
     link.addEventListener("click", (e) => {
       e.preventDefault();
-      gsap.to(window, {
-        duration: D.slow,
-        ease: E.inOut,
-        scrollTo: { y: id, offsetY: 72, autoKill: true },
-      });
-      // The URL should still change, so the link can be copied and shared.
+      if (lenis) {
+        lenis.scrollTo(id, { offset: -72, duration: 0.95 });
+      } else {
+        gsap.to(window, {
+          duration: D.slow,
+          ease: E.inOut,
+          scrollTo: { y: id, offsetY: 72, autoKill: true },
+        });
+      }
       history.pushState(null, "", id);
     });
   }
 }
 
-/* -- ambient --------------------------------------------------------------- */
+/* -- ambient -------------------------------------------------------------- */
 
-// After the entrances finish, the page is still alive. Low amplitude, long
-// durations: this should be felt at the edge of attention, never watched.
 function buildAmbient() {
   gsap.to(".dot-live", {
     opacity: 0.45,
-    scale: 0.82,
-    duration: 1.4,
+    scale: 0.84,
+    duration: 1.5,
     repeat: -1,
     yoyo: true,
     ease: E.inOut,
-    stagger: 0.4,
+    stagger: 0.45,
   });
-
-  // Parallax rate three of three: the terminal panels drift a little against the
-  // page as it scrolls, at a rate that matches neither the grid nor the closer.
-  gsap.to(".panel", {
-    yPercent: -2.5,
-    ease: E.none,
-    scrollTrigger: { trigger: ".scene", start: "top bottom", end: "bottom top", scrub: 1.2 },
-  });
-
-  // The wire between the two checkouts breathes even when no packet is crossing
-  // it, so the link reads as open rather than as a drawn line.
-  gsap.to(".wire-track", {
-    opacity: 0.45,
-    duration: 2.6,
-    repeat: -1,
-    yoyo: true,
-    ease: E.inOut,
-  });
-}
-
-/* -- pointer layer ---------------------------------------------------------
-   Everything below is built only under (hover: hover) and (pointer: fine), so a
-   touch device never runs a pointermove handler it cannot benefit from.
-   ------------------------------------------------------------------------- */
-
-function buildCursor() {
-  const ring = document.createElement("div");
-  ring.className = "cursor";
-  ring.setAttribute("aria-hidden", "true");
-  ring.innerHTML = '<span class="cursor-label"></span>';
-  const dot = document.createElement("div");
-  dot.className = "cursor-dot";
-  dot.setAttribute("aria-hidden", "true");
-  document.body.append(ring, dot);
-  // Only once the replacement is actually in the document does the native arrow
-  // go away, so a module that failed to load never leaves the page cursorless.
-  document.documentElement.classList.add("has-cursor");
-
-  const label = $(".cursor-label", ring);
-
-  // quickTo, not a tween per event: pointermove fires at the display's refresh
-  // rate and creating a tween each time is how a cursor starts dropping frames.
-  const rx = gsap.quickTo(ring, "x", { duration: 0.45, ease: "power3" });
-  const ry = gsap.quickTo(ring, "y", { duration: 0.45, ease: "power3" });
-  const dx = gsap.quickTo(dot, "x", { duration: 0.1, ease: "power3" });
-  const dy = gsap.quickTo(dot, "y", { duration: 0.1, ease: "power3" });
-
-  let shown = false;
-  window.addEventListener("pointermove", (e) => {
-    rx(e.clientX);
-    ry(e.clientY);
-    dx(e.clientX);
-    dy(e.clientY);
-    if (!shown) {
-      shown = true;
-      gsap.to([ring, dot], { opacity: 1, duration: D.base });
-    }
-  });
-
-  document.addEventListener("pointerleave", () => {
-    shown = false;
-    gsap.to([ring, dot], { opacity: 0, duration: D.base });
-  });
-
-  // Over something you can act on, the ring grows and says what will happen.
-  const targets = "a, button, summary, .chips li, .marquee-item";
-  for (const el of $$(targets)) {
-    const text = el.dataset.cursor ?? (el.tagName === "SUMMARY" ? "open" : "");
-    el.addEventListener("pointerenter", () => {
-      label.textContent = text;
-      gsap.to(ring, { scale: text ? 2.1 : 1.75, borderColor: "rgba(237,238,242,0.9)", duration: D.base });
-      gsap.to(label, { opacity: text ? 1 : 0, duration: D.base });
-      gsap.to(dot, { scale: 0, duration: D.base });
-    });
-    el.addEventListener("pointerleave", () => {
-      gsap.to(ring, { scale: 1, borderColor: "rgba(237,238,242,0.42)", duration: D.base });
-      gsap.to(label, { opacity: 0, duration: D.fast });
-      gsap.to(dot, { scale: 1, duration: D.base });
-    });
-  }
-}
-
-function buildMagnets() {
-  for (const btn of $$(".btn-lg, .btn-primary, .copy-btn")) {
-    const xTo = gsap.quickTo(btn, "x", { duration: 0.4, ease: "power3" });
-    const yTo = gsap.quickTo(btn, "y", { duration: 0.4, ease: "power3" });
-    const pull = btn.classList.contains("btn-lg") ? 0.32 : 0.2;
-
-    btn.addEventListener("pointermove", (e) => {
-      const r = btn.getBoundingClientRect();
-      xTo((e.clientX - (r.left + r.width / 2)) * pull);
-      yTo((e.clientY - (r.top + r.height / 2)) * pull);
-    });
-    btn.addEventListener("pointerleave", () => {
-      xTo(0);
-      yTo(0);
-    });
-  }
-}
-
-function buildTilt() {
-  for (const card of $$(".seal, .install-panel")) {
-    card.parentElement?.classList.add("tilt-wrap");
-    card.classList.add("tilt");
-
-    const rxTo = gsap.quickTo(card, "rotationX", { duration: 0.5, ease: "power3" });
-    const ryTo = gsap.quickTo(card, "rotationY", { duration: 0.5, ease: "power3" });
-
-    card.addEventListener("pointermove", (e) => {
-      const r = card.getBoundingClientRect();
-      rxTo((-(e.clientY - (r.top + r.height / 2)) / r.height) * 7);
-      ryTo(((e.clientX - (r.left + r.width / 2)) / r.width) * 7);
-    });
-    card.addEventListener("pointerleave", () => {
-      rxTo(0);
-      ryTo(0);
-    });
-  }
-}
-
-function buildLinkHovers() {
-  // A choreographed hover: the label leaves upward while its copy arrives from
-  // below, which CSS cannot express as one reversible gesture. Simple colour and
-  // opacity hovers elsewhere on the page stay in CSS, where they belong.
-  for (const link of $$(".footer-col a, .nav-links > a:not(.btn):not(.nav-ghost)")) {
-    if (link.querySelector(".hov-in")) continue;
-    const text = link.textContent.trim();
-    link.textContent = "";
-    link.style.overflow = "hidden";
-    link.style.display = "inline-block";
-    link.style.verticalAlign = "bottom";
-
-    const a = document.createElement("span");
-    a.className = "hov-in";
-    a.textContent = text;
-    a.style.display = "block";
-    const b = document.createElement("span");
-    b.className = "hov-out";
-    b.textContent = text;
-    b.setAttribute("aria-hidden", "true");
-    b.style.display = "block";
-    link.append(a, b);
-
-    const tl = gsap
-      .timeline({ paused: true })
-      .to([a, b], { yPercent: -100, duration: D.base, ease: E.inOut });
-
-    link.addEventListener("pointerenter", () => tl.play());
-    link.addEventListener("pointerleave", () => tl.reverse());
-    link.addEventListener("focus", () => tl.play());
-    link.addEventListener("blur", () => tl.reverse());
-  }
 }

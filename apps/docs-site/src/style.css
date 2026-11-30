@@ -60,26 +60,32 @@
   --wrap-tight: 54rem;
   --prose: 38rem;
 
+  /* Typographic scale: 3 disciplined body sizes below the hero display H1. */
+  --text-heading: clamp(2rem, 3.8vw, 3rem);
+  --text-body: 1.03125rem;
+  --text-sm: 0.875rem;
+  --text-code: 0.8125rem;
+
   /* Two radii for the whole site and nothing between them: square, or fully
-     round. Cards at 12, buttons at 8, inputs at 6 is the default-settings look,
-     and this product is made of terminals, so square is the honest corner. */
+     round. This product is made of terminals, so square is the honest corner. */
   --radius: 0px;
   --radius-sm: 0px;
   --radius-round: 999px;
 
   /* Three real cuts, self-hosted, latin subset only. Space Grotesk has a genuine
      display personality at size; Instrument Sans sets text; JetBrains Mono is the
-     product's own voice, so it carries code, kickers, and every terminal chrome. */
+     product's own voice for code and terminal chrome. */
   --display: "Space Grotesk", "Instrument Sans", system-ui, sans-serif;
   --sans: "Instrument Sans", system-ui, -apple-system, "Segoe UI", Helvetica, Arial, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  /* Motion tokens. src/motion.js mirrors these as D and E so a duration is the
-     same number whether it is spent in CSS or in GSAP. */
-  --d-fast: 0.22s;
-  --d-base: 0.4s;
-  --e-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --e-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  /* Motion tokens. UI transitions stay crisp (< 240ms) with custom ease-out. */
+  --d-press: 140ms;
+  --d-ui: 180ms;
+  --d-fast: 0.18s;
+  --d-base: 0.28s;
+  --e-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --e-in-out: cubic-bezier(0.77, 0, 0.175, 1);
 }
 
 /* Self-hosted so there is no third-party request on first paint and no layout
@@ -127,13 +133,14 @@ body {
   background: var(--bg);
   color: var(--text);
   font-family: var(--sans);
-  font-size: 1.0625rem;
+  font-size: var(--text-body);
   line-height: 1.62;
   letter-spacing: -0.006em;
   font-weight: 400;
+  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 /* --- type ---------------------------------------------------------------- */
@@ -141,33 +148,35 @@ body {
 h1, h2, h3, h4 {
   color: var(--text);
   font-family: var(--display);
-  line-height: 1.1;
-  margin: 0 0 0.7rem;
+  line-height: 1.08;
+  margin: 0 0 0.75rem;
   text-wrap: balance;
 }
 
 h1 {
-  font-size: clamp(3.1rem, 8.6vw, 6.4rem);
-  letter-spacing: -0.045em;
-  /* Room for descenders: the display lines animate out of overflow-clipped
-     masks, and a line-height under about 0.95 clips the tails of g and y. */
-  line-height: 0.96;
+  font-size: clamp(3rem, 7.6vw, 6.4rem);
+  letter-spacing: -0.048em;
+  line-height: 0.94;
   font-weight: 700;
-  margin-bottom: 1.6rem;
+  margin-bottom: 1.35rem;
 }
 
 h2 {
-  font-size: clamp(2rem, 4.4vw, 3.1rem);
+  font-size: var(--text-heading);
   letter-spacing: -0.038em;
   line-height: 1.04;
   font-weight: 700;
 }
 
-h3 { font-size: 1.05rem; font-weight: 600; letter-spacing: -0.014em; }
-h4 { font-size: 0.95rem; font-weight: 600; letter-spacing: -0.012em; }
+h3 { font-size: var(--text-body); font-weight: 620; letter-spacing: -0.015em; }
+h4 { font-size: var(--text-sm); font-weight: 620; letter-spacing: -0.01em; }
 
-p { margin: 0 0 1rem; color: var(--text-2); }
+p { margin: 0 0 1rem; color: var(--text-2); text-wrap: pretty; }
 p:last-child { margin-bottom: 0; }
+
+a, button, summary { touch-action: manipulation; }
+
+section[id] { scroll-margin-top: 5rem; }
 
 a { color: var(--text); text-decoration-color: var(--line-2); text-underline-offset: 0.22em; }
 a:hover { text-decoration-color: currentColor; }
@@ -271,14 +280,14 @@ pre code {
 .kicker.center { text-align: center; }
 
 .lede {
-  font-size: 1.1rem;
+  font-size: var(--text-body);
   color: var(--text-2);
   max-width: var(--prose);
 }
 
 .note {
   margin-top: 1.5rem;
-  font-size: 0.95rem;
+  font-size: var(--text-sm);
   color: var(--text-3);
   max-width: 44rem;
 }
@@ -286,7 +295,7 @@ pre code {
 .note a { color: var(--text-2); }
 .note.center { margin: 1.75rem auto 0; text-align: center; }
 
-.section-head { max-width: 40rem; margin: 0 0 2.25rem; }
+.section-head { max-width: 42rem; margin: 0 0 2.75rem; }
 .section-head .lede { margin-bottom: 0; }
 
 /* --- header -------------------------------------------------------------- */
@@ -294,7 +303,7 @@ pre code {
 /* --header-veil is scrubbed from 0 to 1 over the first 220px of scroll by
    src/landing-motion.js, so the bar is clear glass over the hero and only takes
    its ground and its edge once there is content passing underneath it. Without
-   JS it stays at the initial value of 1, which is the old always-on treatment. */
+   JS it stays at the initial value of 1, which is the always-on fallback. */
 @property --header-veil {
   syntax: "<number>";
   inherits: false;
@@ -306,7 +315,7 @@ pre code {
   top: 0;
   z-index: 40;
   --header-veil: 1;
-  background: color-mix(in srgb, var(--bg) calc(var(--header-veil) * 78%), transparent);
+  background: color-mix(in srgb, var(--bg) calc(var(--header-veil) * 84%), transparent);
   backdrop-filter: blur(calc(var(--header-veil) * 16px)) saturate(140%);
   -webkit-backdrop-filter: blur(calc(var(--header-veil) * 16px)) saturate(140%);
   border-bottom: 1px solid rgba(237, 238, 242, calc(var(--header-veil) * 0.09));
@@ -319,29 +328,25 @@ pre code {
   width: 100%;
   max-width: var(--wrap-wide);
   margin: 0 auto;
-  padding: 0.72rem 1.5rem;
+  padding: 0.85rem 1.5rem;
   display: flex;
   align-items: center;
-  /* The docs shell has no mobile menu button -- its nav is a bare row of six links -- so
-     the row wraps rather than running 260px off the side of a 320px viewport, which is
-     WCAG 1.4.10. The landing nav is unaffected: below 60rem its links collapse into the
-     .nav-toggle dropdown and there is nothing left in the row to wrap. */
   flex-wrap: wrap;
-  gap: 0.5rem 1.4rem;
-  font-size: 0.9rem;
+  gap: 0.5rem 1.5rem;
+  font-size: var(--text-sm);
 }
 
 .site-header nav > a:not(.brand):not(.nav-github) { color: var(--text-2); text-decoration: none; }
-.site-header nav > a:not(.brand):not(.nav-github):hover { color: var(--text); }
 .site-header nav > .nav-github { margin-left: auto; }
 
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.55rem;
+  font-family: var(--display);
   font-weight: 700;
-  font-size: 1rem;
-  letter-spacing: -0.03em;
+  font-size: 1.08rem;
+  letter-spacing: -0.035em;
   text-decoration: none;
   color: var(--text);
   flex-shrink: 0;
@@ -349,8 +354,8 @@ pre code {
 
 .brand::before {
   content: "";
-  width: 1.15rem;
-  height: 1.15rem;
+  width: 1.2rem;
+  height: 1.2rem;
   background: currentColor;
   -webkit-mask: url("/brand/logo.svg") center / contain no-repeat;
   mask: url("/brand/logo.svg") center / contain no-repeat;
@@ -366,9 +371,10 @@ pre code {
   border-radius: var(--radius-round);
   color: var(--text-2);
   font: inherit;
-  font-size: 0.85rem;
-  padding: 0.34rem 0.8rem;
+  font-size: var(--text-sm);
+  padding: 0.34rem 0.85rem;
   cursor: pointer;
+  transition: border-color var(--d-ui) var(--e-out), color var(--d-ui) var(--e-out), transform var(--d-press) var(--e-out);
 }
 
 .nav-toggle-bars,
@@ -389,7 +395,7 @@ pre code {
 .nav-links {
   display: flex;
   align-items: center;
-  gap: 1.4rem;
+  gap: 1.5rem;
   flex: 1;
 }
 
@@ -398,11 +404,10 @@ pre code {
 .nav-links a {
   color: var(--text-2);
   text-decoration: none;
-  font-size: 0.9rem;
-  transition: color 0.15s ease;
+  font-size: var(--text-sm);
+  transition: color var(--d-ui) var(--e-out);
 }
 
-.nav-links a:hover { color: var(--text); }
 .nav-links .btn { color: var(--accent-fg); }
 
 .nav-ghost,
@@ -412,17 +417,22 @@ pre code {
   gap: 0.42rem;
   border: 1px solid var(--control-line);
   border-radius: var(--radius-round);
-  padding: 0.32rem 0.78rem;
+  padding: 0.34rem 0.82rem;
   text-decoration: none;
   color: var(--text-2);
-  font-size: 0.85rem;
-  transition: border-color 0.15s ease, color 0.15s ease;
+  font-size: var(--text-sm);
+  transition: border-color var(--d-ui) var(--e-out), color var(--d-ui) var(--e-out), transform var(--d-press) var(--e-out);
 }
 
-.nav-ghost:hover,
-.nav-github:hover { border-color: var(--line-2); color: var(--text); }
 .nav-ghost svg,
 .nav-github svg { width: 0.9rem; height: 0.9rem; fill: currentColor; flex-shrink: 0; }
+
+@media (hover: hover) and (pointer: fine) {
+  .site-header nav > a:not(.brand):not(.nav-github):hover,
+  .nav-links a:hover { color: var(--text); }
+  .nav-ghost:hover,
+  .nav-github:hover { border-color: var(--text-2); color: var(--text); }
+}
 
 @media (max-width: 60rem) {
   .nav-toggle { display: inline-flex; }
@@ -456,21 +466,25 @@ pre code {
   gap: 0.5rem;
   border-radius: var(--radius-round);
   border: 1px solid transparent;
-  padding: 0.6rem 1.25rem;
+  padding: 0.58rem 1.25rem;
   font: inherit;
-  font-size: 0.92rem;
+  font-size: var(--text-sm);
   font-weight: 580;
   letter-spacing: -0.01em;
   text-decoration: none;
   cursor: pointer;
   white-space: nowrap;
-  transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease, opacity 0.15s ease;
+  transition:
+    background-color var(--d-ui) var(--e-out),
+    border-color var(--d-ui) var(--e-out),
+    color var(--d-ui) var(--e-out),
+    transform var(--d-press) var(--e-out);
 }
 
 .btn svg { width: 1rem; height: 1rem; fill: currentColor; flex-shrink: 0; }
 
-.btn-sm { font-size: 0.85rem; padding: 0.38rem 0.95rem; }
-.btn-lg { font-size: 1rem; padding: 0.82rem 1.6rem; }
+.btn-sm { font-size: var(--text-sm); padding: 0.36rem 0.95rem; }
+.btn-lg { font-size: var(--text-body); padding: 0.78rem 1.6rem; }
 
 .btn-primary {
   background: var(--accent);
@@ -478,31 +492,27 @@ pre code {
   font-weight: 620;
 }
 
-.btn-primary:hover { background: var(--accent-hot); }
-
 .btn-quiet {
   background: var(--bg-raise);
   border-color: var(--control-line);
   color: var(--text);
 }
 
-.btn-quiet:hover { border-color: var(--line-2); background: #171a20; }
+@media (hover: hover) and (pointer: fine) {
+  .btn-primary:hover { background: var(--accent-hot); }
+  .btn-quiet:hover { border-color: var(--text-2); background: #171a20; }
+}
 
-/* --- pressed states -----------------------------------------------------
-   Hover and focus-visible were already covered; this is the third state, which
-   tells you the press registered before the navigation or the copy lands.
-   Opacity and a sub-pixel scale, so it never fights the magnetic transform
-   GSAP owns on these same elements.
-   ------------------------------------------------------------------------- */
+/* --- pressed states ----------------------------------------------------- */
 
 .btn:active,
 .copy-btn:active,
 .nav-ghost:active,
+.nav-toggle:active,
 .stage-tab:active,
-.meta-item:active { opacity: 0.72; }
-
-.btn-primary:active { background: var(--accent-hot); }
-.chips li:active { border-color: var(--accent); color: var(--text); }
+.scene-toggle:active {
+  transform: scale(0.97);
+}
 
 .faq-item summary:active,
 .disclose > summary:active { color: var(--text-3); }
@@ -517,168 +527,93 @@ pre code {
 
 /* --- sections ------------------------------------------------------------ */
 
-/* Vertical air is a composition decision, not a token applied uniformly. Each
-   section below sets its own, and they deliberately do not match: the argument
-   sections breathe, the reference sections run tighter. */
 section { padding: 7rem 0; }
 section.band { background: var(--bg-sunk); border-block: 1px solid var(--line); }
 
-#features { padding: 8rem 0 8.5rem; }
-#safety { padding: 11rem 0 9rem; }
-#privacy { padding: 8rem 0 9.5rem; }
-#pricing { padding: 6.5rem 0 7rem; }
-#install { padding: 10rem 0 8rem; }
-#faq { padding: 8.5rem 0 6rem; }
+#features { padding: 8rem 0; }
+#safety { padding: 9.5rem 0; }
+#privacy { padding: 8.5rem 0; }
+#pricing { padding: 7rem 0; }
+#install { padding: 8.5rem 0; }
+#faq { padding: 7.5rem 0; }
 
 @media (max-width: 48rem) {
   section,
-  #features, #safety, #privacy, #pricing, #install, #faq { padding: 4rem 0 4.25rem; }
+  #features, #safety, #privacy, #pricing, #install, #faq { padding: 4.25rem 0; }
 }
 
 /* --- hero ---------------------------------------------------------------- */
 
 .hero {
   position: relative;
-  padding: 8.5rem 0 0;
+  padding: 6.25rem 0 5.5rem;
   overflow: hidden;
 }
 
-/* Faint graph paper behind the fold, faded out before it reaches the product
-   shot so the two never compete. */
+.hero-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 46rem;
+  pointer-events: none;
+  opacity: 0.9;
+  -webkit-mask-image: radial-gradient(110% 72% at 50% 18%, #000 0%, transparent 78%);
+  mask-image: radial-gradient(110% 72% at 50% 18%, #000 0%, transparent 78%);
+}
+
 .hero-grid {
   position: absolute;
   inset: -1px 0 auto;
-  height: 46rem;
+  height: 44rem;
   pointer-events: none;
   background-image:
-    linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+    linear-gradient(to right, rgba(237, 238, 242, 0.032) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(237, 238, 242, 0.032) 1px, transparent 1px);
   background-size: 3.5rem 3.5rem;
-  -webkit-mask-image: radial-gradient(120% 70% at 50% 12%, #000 0%, transparent 72%);
-  mask-image: radial-gradient(120% 70% at 50% 12%, #000 0%, transparent 72%);
+  -webkit-mask-image: radial-gradient(115% 68% at 50% 10%, #000 0%, transparent 74%);
+  mask-image: radial-gradient(115% 68% at 50% 10%, #000 0%, transparent 74%);
 }
 
-/* Two columns that do not match: the headline takes the width it needs and the
-   supporting meta sits in a narrow rail beside it. A centred headline over a
-   centred subhead over a centred button is the layout you get by default. */
 .hero-inner {
   position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1.55fr) minmax(0, 0.85fr);
-  align-items: end;
-  column-gap: 4rem;
-  max-width: var(--wrap-wide);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 
-.hero-main { grid-column: 1; }
-.hero-rail {
-  grid-column: 2;
-  padding-bottom: 0.5rem;
-  border-left: 1px solid var(--line);
-  padding-left: 1.75rem;
+.hero-inner h1 {
+  max-width: 15ch;
+  margin-inline: auto;
 }
 
-@media (max-width: 64rem) {
-  .hero-inner { grid-template-columns: minmax(0, 1fr); row-gap: 2.25rem; }
-  .hero-main, .hero-rail { grid-column: 1; }
-  .hero-rail { border-left: 0; border-top: 1px solid var(--line); padding-left: 0; padding-top: 1.5rem; }
+.hero-lede {
+  font-size: clamp(1.0625rem, 1.5vw, 1.25rem);
+  max-width: 34rem;
+  line-height: 1.5;
+  margin: 0 auto 2rem;
+  color: var(--text-2);
 }
 
-/* Two facts about the project, set as a rule of small caps rather than a row of
-   rounded chips. Badge rows above an H1 are the single most template-shaped
-   thing a landing page can do, and these are real links worth reading. */
-.meta-row {
+.hero-action-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 1.6rem;
-  margin: 0 0 1.9rem;
-  padding-bottom: 1rem;
-  position: relative;
-  /* Drawn left to right on entry rather than faded in. A border can only fade,
-     and scaling the row itself would squash the text sitting on it, so the rule
-     is a pseudo-element scaled by a variable the tween owns. */
-  --rule: 1;
-  font-family: var(--mono);
-  font-size: 0.74rem;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
-.meta-row::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 1px;
-  background: var(--line);
-  transform: scaleX(var(--rule));
-  transform-origin: left center;
-}
-
-.meta-item {
-  position: relative;
-  display: inline-flex;
-  align-items: baseline;
-  gap: 0.55rem;
-  color: var(--text-3);
-  text-decoration: none;
-  padding-block: 0.25rem;
-}
-
-.meta-item b { color: var(--text); font-weight: 500; }
-
-/* The underline is drawn on hover rather than faded, so the direction of the
-   gesture is legible. Kept in CSS: it is one property and GSAP would be waste. */
-.meta-item::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 1px;
-  background: currentColor;
-  transform: scaleX(0);
-  transform-origin: left;
-  transition: transform var(--d-base) var(--e-out);
-}
-
-.meta-item:hover { color: var(--text); }
-.meta-item:hover::after { transform: scaleX(1); }
-.meta-item:focus-visible::after { transform: scaleX(1); }
-
-.hero-lede {
-  font-size: clamp(1.1rem, 1.7vw, 1.35rem);
-  max-width: 30rem;
-  line-height: 1.45;
-  margin-bottom: 2.2rem;
-}
-
-.hero-lede:has(+ .hero-byline) { margin-bottom: 0.8rem; }
-
-.hero-byline {
-  font-size: 0.93rem;
-  color: var(--text-3);
-  margin-bottom: 2.2rem;
-}
-
-.hero-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  margin-bottom: 2rem;
+  justify-content: center;
+  gap: 0.9rem 1.4rem;
+  max-width: 100%;
 }
 
 .hero-cmd {
   display: inline-flex;
   align-items: center;
-  gap: 0.75rem;
+  gap: 0.85rem;
   background: var(--term-bg);
-  border: 1px solid var(--term-line);
+  border: 1px solid var(--control-line);
   border-radius: var(--radius-round);
-  padding: 0.4rem 0.4rem 0.4rem 1.1rem;
+  padding: 0.36rem 0.36rem 0.36rem 1.25rem;
   max-width: 100%;
+  box-shadow: inset 0 1px 0 rgba(237, 238, 242, 0.06), var(--shadow-sm);
 }
 
 .hero-cmd code {
@@ -686,108 +621,160 @@ section.band { background: var(--bg-sunk); border-block: 1px solid var(--line); 
   border: 0;
   padding: 0;
   color: var(--term-text);
-  font-size: 0.95rem;
+  font-size: var(--text-sm);
   white-space: nowrap;
   overflow-x: auto;
 }
 
-.copy-btn {
-  background: var(--bg-raise);
-  border: 1px solid var(--control-line);
-  border-radius: var(--radius-round);
+.hero-alt-link {
+  font-size: var(--text-sm);
   color: var(--text-2);
-  font: inherit;
-  font-size: 0.85rem;
-  padding: 0.28rem 0.75rem;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: color 0.15s ease, border-color 0.15s ease;
+  text-decoration: underline;
+  text-decoration-color: var(--line-2);
+  text-underline-offset: 0.26em;
+  transition: color var(--d-ui) var(--e-out), text-decoration-color var(--d-ui) var(--e-out);
 }
 
-.copy-btn:hover { color: var(--text); border-color: var(--line-2); }
-.copy-btn.is-copied { color: var(--accent); border-color: var(--accent); }
-
-/* In the hero rail the bar has a 436px column rather than the full width it gets
-   in the closing section, and the label does not fit on one line there. It wraps
-   to two and squares off instead of being clipped to "paste one prompt into y".
-   Square is already one of the site's two radii, so nothing new is introduced. */
-.hero-rail .hero-cmd {
+.hero-provenance {
+  margin: 1.5rem 0 0;
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
-  gap: 0.7rem;
-  border-radius: 0;
-  padding: 0.75rem 0.85rem;
-  width: 100%;
-}
-
-.hero-rail .hero-cmd code {
-  white-space: normal;
-  overflow: visible;
-  flex: 1 1 100%;
-  line-height: 1.4;
-}
-
-.hero-foot {
-  margin-top: 1.1rem;
-  font-size: 0.93rem;
+  gap: 0.35rem 0.7rem;
+  font-size: var(--text-sm);
   color: var(--text-3);
+}
+
+.hero-provenance a { color: var(--text-2); text-decoration-color: var(--line-2); }
+.hero-provenance span[aria-hidden] { color: var(--line-2); }
+
+.copy-btn {
+  background: var(--accent);
+  border: 1px solid transparent;
+  border-radius: var(--radius-round);
+  color: var(--accent-fg);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 620;
+  padding: 0.38rem 0.95rem;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition:
+    background-color var(--d-ui) var(--e-out),
+    color var(--d-ui) var(--e-out),
+    border-color var(--d-ui) var(--e-out),
+    transform var(--d-press) var(--e-out);
+}
+
+.panel-bar .copy-btn {
+  background: var(--bg-raise);
+  border-color: var(--control-line);
+  color: var(--text-2);
+  font-weight: 560;
+  padding: 0.24rem 0.75rem;
+}
+
+.copy-btn.is-copied {
+  background: var(--add);
+  border-color: var(--add);
+  color: var(--accent-fg);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .hero-alt-link:hover { color: var(--text); text-decoration-color: currentColor; }
+  .copy-btn:hover { background: var(--accent-hot); }
+  .panel-bar .copy-btn:hover { background: #191c24; color: var(--text); border-color: var(--text-2); }
+  .copy-btn.is-copied:hover { background: var(--add); color: var(--accent-fg); border-color: var(--add); }
 }
 
 /* --- the stage (product shot) -------------------------------------------- */
 
-/* The hero centres its own copy; the product shot below it is a UI, so it opts
-   back out rather than inheriting the centring. */
-.stage { margin-top: 5.5rem; text-align: left; }
+.stage {
+  position: relative;
+  margin-top: 3.75rem;
+  text-align: left;
+}
 
-.stage-tabs {
+.stage-bar {
   display: flex;
+  align-items: center;
   justify-content: center;
   flex-wrap: wrap;
-  gap: 0.25rem;
+  gap: 0.75rem;
+  margin: 0 auto 1.4rem;
+}
+
+.stage-tabs {
+  position: relative;
+  display: inline-flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.15rem;
   border: 1px solid var(--control-line);
   border-radius: var(--radius-round);
-  padding: 0.28rem;
-  width: fit-content;
+  padding: 0.26rem;
   max-width: 100%;
-  margin: 0 auto 1.75rem;
   background: var(--bg-raise);
+  box-shadow: inset 0 1px 0 rgba(237, 238, 242, 0.05);
+}
+
+.stage-tab-indicator {
+  position: absolute;
+  top: 0.26rem;
+  left: 0;
+  height: calc(100% - 0.52rem);
+  border-radius: var(--radius-round);
+  background: rgba(237, 238, 242, 0.12);
+  pointer-events: none;
+  opacity: 0;
+  will-change: transform, width;
+  transition:
+    transform 240ms var(--e-out),
+    width 240ms var(--e-out),
+    opacity 180ms var(--e-out);
 }
 
 .stage-tab {
+  position: relative;
+  z-index: 1;
   background: none;
   border: 0;
   border-radius: var(--radius-round);
   color: var(--text-3);
   font: inherit;
-  font-size: 0.85rem;
-  padding: 0.42rem 1rem;
+  font-size: var(--text-sm);
+  padding: 0.38rem 0.95rem;
   cursor: pointer;
   white-space: nowrap;
-  transition: color 0.2s ease, background 0.2s ease;
+  transition: color var(--d-ui) var(--e-out), transform var(--d-press) var(--e-out);
 }
 
-.stage-tab:hover { color: var(--text-2); }
-
 .stage-tab[aria-pressed="true"] {
-  background: rgba(255, 255, 255, 0.1);
   color: var(--text);
 }
 
+/* Fallback active fill when indicator isn't positioned (no-JS or wrapped mobile rows) */
+.stage-tabs:not(.has-indicator) .stage-tab[aria-pressed="true"] {
+  background: rgba(237, 238, 242, 0.12);
+}
+
 .scene-toggle {
-  display: block;
-  margin: 1.5rem auto 0;
   background: none;
   border: 1px solid var(--control-line);
   border-radius: var(--radius-round);
   color: var(--text-3);
   font: inherit;
-  font-size: 0.78rem;
-  padding: 0.3rem 0.9rem;
+  font-size: var(--text-sm);
+  padding: 0.34rem 0.85rem;
   cursor: pointer;
+  transition: color var(--d-ui) var(--e-out), border-color var(--d-ui) var(--e-out), transform var(--d-press) var(--e-out);
 }
 
-.scene-toggle:hover { color: var(--text-2); border-color: var(--line-2); }
+@media (hover: hover) and (pointer: fine) {
+  .stage-tab:hover { color: var(--text-2); }
+  .scene-toggle:hover { color: var(--text); border-color: var(--text-2); }
+}
 
 /* --- panels (shared terminal surface) ------------------------------------ */
 
@@ -796,37 +783,39 @@ section.band { background: var(--bg-sunk); border-block: 1px solid var(--line); 
   border: 1px solid var(--term-line);
   border-radius: var(--radius);
   overflow: hidden;
-  box-shadow: var(--shadow-lg);
+  box-shadow: inset 0 1px 0 rgba(237, 238, 242, 0.05), var(--shadow-lg);
 }
 
 .panel-bar {
   display: flex;
   align-items: center;
-  gap: 0.6rem;
-  padding: 0.6rem 0.9rem;
+  gap: 0.65rem;
+  padding: 0.65rem 0.95rem;
   border-bottom: 1px solid var(--term-line);
   background: var(--term-bg-2);
   font-family: var(--mono);
-  font-size: 0.75rem;
+  font-size: var(--text-code);
   color: var(--term-dim);
 }
 
 .panel-who { color: var(--term-text); font-weight: 600; }
 .panel-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.panel-agent { margin-left: auto; flex-shrink: 0; }
+.panel-branch { color: var(--text-3); }
+.panel-branch::before { content: ":"; margin-right: 0.25rem; color: var(--line-2); }
+.panel-agent { margin-left: auto; flex-shrink: 0; color: var(--text-2); }
 .panel-bar .copy-btn { margin-left: auto; }
 
-.panel-body { padding: 0.9rem; }
+.panel-body { padding: 1rem; }
 
 .dot {
-  width: 0.42rem;
-  height: 0.42rem;
+  width: 0.44rem;
+  height: 0.44rem;
   border-radius: 50%;
   background: var(--term-dim);
   flex-shrink: 0;
 }
 
-.dot-live { background: var(--live); box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.15); }
+.dot-live { background: var(--live); box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.14); }
 
 .file-head {
   display: flex;
@@ -834,29 +823,25 @@ section.band { background: var(--bg-sunk); border-block: 1px solid var(--line); 
   justify-content: space-between;
   gap: 0.75rem;
   font-family: var(--mono);
-  font-size: 0.74rem;
+  font-size: var(--text-code);
   color: var(--term-dim);
-  margin-bottom: 0.55rem;
+  margin-bottom: 0.6rem;
 }
 
 .file-name { color: var(--term-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .file-state {
   flex-shrink: 0;
-  border: 1px solid var(--term-line);
-  border-radius: var(--radius-round);
-  padding: 0.05rem 0.5rem;
+  color: var(--term-dim);
+  transition: color var(--d-ui) var(--e-out);
 }
 
-/* The source keeps one .ln per line, so the newlines between those spans would
-   render as blank lines under a preformatted wrapper. Normal white-space on the
-   wrapper collapses them away and every .ln restores pre for its own content. */
 .panel .code {
   margin: 0;
   background: var(--term-bg-2);
-  font-size: 0.76rem;
+  font-size: var(--text-code);
   line-height: 1.65;
-  padding: 0.8rem 0.9rem;
+  padding: 0.85rem 0.95rem;
   white-space: normal;
 }
 
@@ -872,37 +857,27 @@ section.band { background: var(--bg-sunk); border-block: 1px solid var(--line); 
 .stat-add { color: var(--add); font-family: var(--mono); font-size: 0.9em; }
 .stat-del { color: var(--del); font-family: var(--mono); font-size: 0.9em; }
 
-.badge {
-  display: inline-block;
-  border-radius: var(--radius-round);
-  padding: 0.06rem 0.5rem;
+.proposal-status {
   font-family: var(--mono);
-  font-size: 0.68rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  border: 1px solid var(--line-2);
+  font-size: var(--text-code);
   color: var(--pending);
-  background: var(--pending-soft);
+  font-weight: 600;
 }
-
-.badge-live { color: var(--live); border-color: rgba(74, 222, 128, 0.35); background: rgba(74, 222, 128, 0.1); }
 
 .panel-log, .panel-cmd {
   font-family: var(--mono);
-  font-size: 0.74rem;
+  font-size: var(--text-code);
   color: var(--term-dim);
-  margin-top: 0.7rem;
+  margin-top: 0.75rem;
 }
 
-.log-line { margin: 0.2rem 0; color: var(--term-dim); }
-.tick { color: var(--add); margin-right: 0.4rem; }
-.prompt { color: var(--term-dim); margin-right: 0.4rem; }
+.log-line { margin: 0.22rem 0; color: var(--term-dim); }
+.tick { color: var(--add); margin-right: 0.45rem; }
+.prompt { color: var(--text-2); margin-right: 0.45rem; }
 .cmd-line { margin: 0 0 0.35rem; color: var(--term-text); }
 
 /* --- the animated scene -------------------------------------------------- */
 
-/* Stretch rather than start-align: the two checkouts hold different amounts of
-   content, and ragged panel bottoms read as a layout bug rather than as data. */
 .scene-grid {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
@@ -913,7 +888,7 @@ section.band { background: var(--bg-sunk); border-block: 1px solid var(--line); 
 .wire {
   position: relative;
   align-self: center;
-  width: 4.5rem;
+  width: 5.25rem;
   height: 1.5rem;
 }
 
@@ -926,24 +901,43 @@ section.band { background: var(--bg-sunk); border-block: 1px solid var(--line); 
   background: repeating-linear-gradient(to right, var(--line-2) 0 4px, transparent 4px 9px);
 }
 
+.wire-fill {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left center;
+  transition: transform 420ms var(--e-out);
+}
+
+.scene[data-step="2"] .wire-fill,
+.scene[data-step="3"] .wire-fill,
+.scene[data-step="4"] .wire-fill,
+.scene[data-step="5"] .wire-fill,
+.scene[data-step="done"] .wire-fill {
+  transform: scaleX(1);
+}
+
 .packet {
   position: absolute;
   top: 50%;
   left: 0;
-  transform: translate(0, -50%) scale(0.7);
+  transform: translate(0, -50%) scale(0.9);
   opacity: 0;
   font-family: var(--mono);
-  font-size: 0.6rem;
+  font-size: 0.7rem;
+  font-weight: 600;
   color: var(--accent-fg);
   background: var(--accent);
   border-radius: var(--radius-round);
-  padding: 0.08rem 0.4rem;
+  padding: 0.1rem 0.5rem;
   white-space: nowrap;
 }
 
-/* Every transition below is driven by one [data-step] on .scene. */
-
-.scene .add { opacity: 0; transform: translateX(-4px); transition: opacity 0.3s ease, transform 0.3s ease; }
+.scene .add { opacity: 0; transform: translateX(-6px); transition: opacity 240ms var(--e-out), transform 240ms var(--e-out); }
 .scene[data-step="1"] .add,
 .scene[data-step="2"] .add,
 .scene[data-step="3"] .add,
@@ -951,14 +945,14 @@ section.band { background: var(--bg-sunk); border-block: 1px solid var(--line); 
 .scene[data-step="5"] .add,
 .scene[data-step="done"] .add { opacity: 1; transform: none; }
 
-.scene[data-step="1"] .a1 { transition-delay: 0.05s; }
-.scene[data-step="1"] .a2 { transition-delay: 0.14s; }
-.scene[data-step="1"] .a3 { transition-delay: 0.23s; }
-.scene[data-step="1"] .a4 { transition-delay: 0.32s; }
-.scene[data-step="1"] .a5 { transition-delay: 0.41s; }
-.scene[data-step="1"] .a6 { transition-delay: 0.5s; }
+.scene[data-step="1"] .a1 { transition-delay: 40ms; }
+.scene[data-step="1"] .a2 { transition-delay: 100ms; }
+.scene[data-step="1"] .a3 { transition-delay: 160ms; }
+.scene[data-step="1"] .a4 { transition-delay: 220ms; }
+.scene[data-step="1"] .a5 { transition-delay: 280ms; }
+.scene[data-step="1"] .a6 { transition-delay: 340ms; }
 
-.scene .log-line { opacity: 0; transition: opacity 0.3s ease; }
+.scene .log-line { opacity: 0; transition: opacity 240ms var(--e-out); }
 .scene[data-step="2"] .l1,
 .scene[data-step="3"] .l1,
 .scene[data-step="4"] .l1,
@@ -968,29 +962,29 @@ section.band { background: var(--bg-sunk); border-block: 1px solid var(--line); 
 .scene[data-step="3"] .l2,
 .scene[data-step="4"] .l2,
 .scene[data-step="5"] .l2,
-.scene[data-step="done"] .l2 { opacity: 1; transition-delay: 0.35s; }
+.scene[data-step="done"] .l2 { opacity: 1; transition-delay: 240ms; }
 .scene[data-step="5"] .l3,
 .scene[data-step="done"] .l3 { opacity: 1; }
 .scene[data-step="5"] .l4,
-.scene[data-step="done"] .l4 { opacity: 1; transition-delay: 0.4s; }
+.scene[data-step="done"] .l4 { opacity: 1; transition-delay: 260ms; }
 
-.scene[data-step="2"] .packet { animation: fly 1.6s ease-in-out forwards; }
+.scene[data-step="2"] .packet { animation: fly 1.5s var(--e-in-out) forwards; }
 
 @keyframes fly {
-  0% { opacity: 0; left: 0; transform: translate(0, -50%) scale(0.7); }
-  15% { opacity: 1; transform: translate(0, -50%) scale(1); }
-  85% { opacity: 1; transform: translate(-100%, -50%) scale(1); }
-  100% { opacity: 0; left: 100%; transform: translate(-100%, -50%) scale(0.7); }
+  0% { opacity: 0; left: 0; transform: translate(0, -50%) scale(0.9); }
+  18% { opacity: 1; transform: translate(0, -50%) scale(1); }
+  82% { opacity: 1; transform: translate(-100%, -50%) scale(1); }
+  100% { opacity: 0; left: 100%; transform: translate(-100%, -50%) scale(0.9); }
 }
 
 .scene .proposal {
-  margin-top: 0.7rem;
+  margin-top: 0.75rem;
   border: 1px dashed var(--line-2);
   border-radius: var(--radius-sm);
-  padding: 0.7rem 0.8rem;
+  padding: 0.75rem 0.85rem;
   opacity: 0;
   transform: translateY(6px);
-  transition: opacity 0.35s ease, transform 0.35s ease, border-color 0.35s ease, background 0.35s ease;
+  transition: opacity 260ms var(--e-out), transform 260ms var(--e-out), border-color 260ms var(--e-out), background-color 260ms var(--e-out);
 }
 
 .scene[data-step="3"] .proposal,
@@ -1001,14 +995,14 @@ section.band { background: var(--bg-sunk); border-block: 1px solid var(--line); 
 .scene[data-step="5"] .proposal,
 .scene[data-step="done"] .proposal {
   border-style: solid;
-  border-color: rgba(255, 255, 255, 0.35);
+  border-color: rgba(237, 238, 242, 0.35);
   background: var(--accent-soft);
 }
 
-.proposal-head { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.4rem; }
-.proposal-from { font-family: var(--mono); font-size: 0.7rem; color: var(--term-dim); }
-.proposal-file { font-family: var(--mono); font-size: 0.74rem; color: var(--term-text); margin: 0 0 0.35rem; }
-.proposal-note { font-size: 0.72rem; color: var(--term-dim); margin: 0; line-height: 1.5; }
+.proposal-head { display: flex; align-items: center; gap: 0.55rem; margin-bottom: 0.4rem; }
+.proposal-from { font-family: var(--mono); font-size: var(--text-code); color: var(--term-dim); }
+.proposal-file { font-family: var(--mono); font-size: var(--text-code); color: var(--term-text); margin: 0 0 0.35rem; }
+.proposal-note { font-size: var(--text-code); color: var(--term-dim); margin: 0; line-height: 1.5; }
 .note-after { display: none; }
 
 .scene[data-step="5"] .note-before,
@@ -1016,13 +1010,13 @@ section.band { background: var(--bg-sunk); border-block: 1px solid var(--line); 
 .scene[data-step="5"] .note-after,
 .scene[data-step="done"] .note-after { display: block; color: var(--text); }
 
-.panel-cmd { opacity: 0; transition: opacity 0.3s ease; }
+.panel-cmd { opacity: 0; transition: opacity 240ms var(--e-out); }
 .scene[data-step="4"] .panel-cmd,
 .scene[data-step="5"] .panel-cmd,
 .scene[data-step="done"] .panel-cmd { opacity: 1; }
 
 .typed { display: inline-block; vertical-align: bottom; clip-path: inset(0 100% 0 0); }
-.scene[data-step="4"] .typed { animation: type 1.1s steps(26, end) forwards; }
+.scene[data-step="4"] .typed { animation: type 1s steps(22, end) forwards; }
 .scene[data-step="5"] .typed,
 .scene[data-step="done"] .typed { clip-path: none; }
 
@@ -1041,49 +1035,53 @@ section.band { background: var(--bg-sunk); border-block: 1px solid var(--line); 
 
 @keyframes blink { 50% { opacity: 0; } }
 
-.scene .file-state[data-state="editing"] { color: var(--term-dim); }
-.scene[data-step="1"] .file-state[data-state="editing"] { color: var(--add); border-color: rgba(95, 207, 142, 0.4); }
+.scene[data-step="1"] .file-state[data-state="editing"] { color: var(--add); }
 
 @media (max-width: 62rem) {
   .scene-grid { grid-template-columns: 1fr; gap: 1rem; }
   .wire { width: 100%; height: 2.5rem; justify-self: center; }
-  .wire-track {
+  .wire-track, .wire-fill {
     top: 0;
     bottom: 0;
     left: 50%;
     right: auto;
     width: 1px;
     height: auto;
+  }
+  .wire-track {
     background: repeating-linear-gradient(to bottom, var(--line-2) 0 4px, transparent 4px 9px);
   }
-  .packet { left: 50%; top: 0; transform: translate(-50%, 0) scale(0.7); }
+  .wire-fill {
+    transform: scaleY(0);
+    transform-origin: top center;
+  }
+  .scene[data-step="2"] .wire-fill,
+  .scene[data-step="3"] .wire-fill,
+  .scene[data-step="4"] .wire-fill,
+  .scene[data-step="5"] .wire-fill,
+  .scene[data-step="done"] .wire-fill {
+    transform: scaleY(1);
+  }
+  .packet { left: 50%; top: 0; transform: translate(-50%, 0) scale(0.9); }
   @keyframes fly {
-    0% { opacity: 0; top: 0; transform: translate(-50%, 0) scale(0.7); }
-    15% { opacity: 1; transform: translate(-50%, 0) scale(1); }
-    85% { opacity: 1; top: 100%; transform: translate(-50%, -100%) scale(1); }
-    100% { opacity: 0; top: 100%; transform: translate(-50%, -100%) scale(0.7); }
+    0% { opacity: 0; top: 0; transform: translate(-50%, 0) scale(0.9); }
+    18% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+    82% { opacity: 1; top: 100%; transform: translate(-50%, -100%) scale(1); }
+    100% { opacity: 0; top: 100%; transform: translate(-50%, -100%) scale(0.9); }
   }
 }
 
 /* --- agent wall ---------------------------------------------------------- */
 
-/* The one section that leaves the container and runs the full width of the
-   viewport. It is also the page's ambient motion: after every entrance has
-   finished, this is still moving, which is what separates a page that was
-   animated from a page that is alive. */
 .agents {
-  padding: 5rem 0;
-  border-bottom: 1px solid var(--line);
+  padding: 3.5rem 0 4rem;
+  border-top: 1px solid var(--line);
 }
 
 .marquee {
   position: relative;
-  width: 100vw;
-  margin-left: 50%;
-  transform: translateX(-50%);
+  width: 100%;
   overflow: hidden;
-  /* Fades the ends rather than cutting them, so a name is never half-clipped
-     against a hard edge. */
   -webkit-mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
   mask-image: linear-gradient(to right, transparent, #000 8%, #000 92%, transparent);
 }
@@ -1093,7 +1091,9 @@ section.band { background: var(--bg-sunk); border-block: 1px solid var(--line); 
   width: max-content;
   align-items: center;
   gap: 3.25rem;
-  padding: 0.4rem 1.6rem;
+  padding: 0.5rem 1.6rem;
+  margin: 0;
+  list-style: none;
   will-change: transform;
 }
 
@@ -1103,20 +1103,17 @@ section.band { background: var(--bg-sunk); border-block: 1px solid var(--line); 
   gap: 0.7rem;
   flex-shrink: 0;
   font-family: var(--display);
-  font-size: clamp(1.35rem, 2.6vw, 2.05rem);
+  font-size: clamp(1.35rem, 2.4vw, 1.95rem);
   font-weight: 500;
   letter-spacing: -0.03em;
   color: var(--text-3);
   white-space: nowrap;
-  transition: color var(--d-base) var(--e-out);
 }
-
-.marquee-item:hover { color: var(--text); }
 
 .marquee-sep {
   flex-shrink: 0;
-  width: 0.3rem;
-  height: 0.3rem;
+  width: 0.28rem;
+  height: 0.28rem;
   border-radius: 50%;
   background: var(--line-2);
 }
@@ -1130,38 +1127,44 @@ section.band { background: var(--bg-sunk); border-block: 1px solid var(--line); 
   -webkit-mask: var(--mark) center / contain no-repeat;
 }
 
-.chips {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
+.agent-roster {
+  margin: 1.4rem auto 0;
+  text-align: center;
+  font-size: var(--text-sm);
+  color: var(--text-3);
+  max-width: 44rem;
 }
 
-.chips li {
-  border: 1px solid var(--line);
-  border-radius: var(--radius-round);
-  padding: 0.4rem 1rem;
-  font-size: 0.95rem;
-  color: var(--text-2);
-  transition: border-color var(--d-fast) var(--e-out), color var(--d-fast) var(--e-out);
+/* --- asymmetric sticky splits (#features, #safety, #faq) ----------------- */
+
+.split-section {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  gap: 4.5rem;
+  align-items: start;
 }
 
-.chips li:hover { border-color: var(--line-2); color: var(--text); }
-.chips .chip-more { color: var(--text-3); border-style: dashed; }
-
-/* Inside the hero the wall has to share the first screen with the install
-   command, so it drops the section padding and the divider and runs tighter. */
-.agents-hero {
-  padding: 3.5rem 0 0;
-  border-bottom: 0;
-  position: relative;
+.split-sticky {
+  position: sticky;
+  top: 6rem;
 }
 
-.agents-hero .kicker { font-size: 0.72rem; margin-bottom: 1.1rem; }
-.agents-hero .chips { gap: 0.4rem; margin-top: 1.4rem; justify-content: center; }
-.agents-hero .chips li { padding: 0.3rem 0.8rem; font-size: 0.88rem; }
+.split-proof {
+  margin-top: 2rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+  font-size: var(--text-sm);
+  color: var(--text-3);
+  max-width: 26rem;
+}
+
+@media (max-width: 60rem) {
+  .split-section {
+    grid-template-columns: 1fr;
+    gap: 2.5rem;
+  }
+  .split-sticky { position: static; }
+}
 
 /* --- features ------------------------------------------------------------ */
 
@@ -1169,168 +1172,205 @@ section.band { background: var(--bg-sunk); border-block: 1px solid var(--line); 
   list-style: none;
   margin: 0;
   padding: 0;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0;
   border-top: 1px solid var(--line);
 }
 
 .feature-list li {
-  padding: 1.5rem 1.75rem 1.5rem 0;
+  padding: 1.35rem 0;
   border-bottom: 1px solid var(--line);
   color: var(--text-2);
-  font-size: 1.02rem;
-  line-height: 1.65;
+  font-size: var(--text-body);
+  line-height: 1.62;
 }
 
-.feature-list li:nth-child(odd) { border-right: 1px solid var(--line); padding-right: 2.5rem; }
-.feature-list li:nth-child(even) { padding-left: 2.5rem; }
-.feature-list b { color: var(--text); font-weight: 640; }
+.feature-list b { color: var(--text); font-weight: 620; }
+
+/* --- safety architectural ledger ----------------------------------------- */
+
+.ledger {
+  position: relative;
+  padding-left: 2rem;
+}
+
+.ledger-rail {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 1px;
+  background: var(--line);
+}
+
+.ledger-rail-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--accent);
+  transform: scaleY(0);
+  transform-origin: top center;
+}
+
+.ledger-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+
+.ledger-item {
+  display: grid;
+  grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.28fr);
+  gap: 1.5rem;
+  padding: 1.65rem 0;
+  border-bottom: 1px solid var(--line);
+  transition: opacity var(--d-base) var(--e-out);
+}
+
+.ledger-item h3 {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--text-body);
+  font-weight: 620;
+  transition: color var(--d-ui) var(--e-out);
+}
+
+.ledger-item p {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--text-body);
+  line-height: 1.62;
+}
+
+.ledger.has-active .ledger-item { opacity: 0.45; }
+.ledger.has-active .ledger-item.is-active { opacity: 1; }
 
 @media (max-width: 48rem) {
-  /* The install command and the agent wall both have to clear the fold on a
-     phone, so the hero runs on a tighter rhythm here than anywhere else. */
-  .hero { padding-top: 2rem; }
-  .pill-row { margin-bottom: 1rem; }
-  .hero h1 { font-size: 2.15rem; margin-bottom: 0.8rem; }
-  .hero-lede { font-size: 0.95rem; line-height: 1.5; margin-bottom: 1.1rem; }
-  .hero-actions { margin-bottom: 1.1rem; }
-  .hero-actions .btn-lg { font-size: 0.95rem; padding: 0.62rem 1.4rem; }
-  .hero-foot { margin-top: 0.7rem; font-size: 0.86rem; }
-  .agents-hero { padding-top: 1.2rem; }
-  .agents-hero .kicker { margin-bottom: 0.5rem; }
-  .agents-hero .chips { gap: 0.32rem; }
-  .agents-hero .chips li { padding: 0.22rem 0.62rem; font-size: 0.82rem; }
-
-  .feature-list { grid-template-columns: 1fr; }
-  .feature-list li,
-  .feature-list li:nth-child(odd),
-  .feature-list li:nth-child(even) {
-    border-right: 0;
-    padding: 1.2rem 0;
-  }
+  .ledger { padding-left: 1.25rem; }
+  .ledger-item { grid-template-columns: 1fr; gap: 0.45rem; padding: 1.25rem 0; }
 }
 
-/* --- encryption ---------------------------------------------------------- */
+/* --- privacy split boundary ---------------------------------------------- */
 
-.seal-grid {
+.boundary {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr));
-  gap: 1rem;
-}
-
-.seal {
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 1.6rem;
-  background: var(--bg-raise);
-}
-
-/* The rule under a card heading is a background whose width is a variable, so
-   GSAP can draw it left to right on entry. As a border it could only fade. */
-@property --rule {
-  syntax: "<number>";
-  inherits: false;
-  initial-value: 1;
-}
-
-.seal h3 {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  margin-bottom: 1rem;
-  padding-bottom: 1rem;
-  position: relative;
-  --rule: 1;
-}
-
-.seal h3::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 1px;
-  background: var(--line-2);
-  transform: scaleX(var(--rule));
-  transform-origin: left center;
-}
-
-.seal h3::before {
-  content: "";
-  width: 0.55rem;
-  height: 0.55rem;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-.seal-sealed h3::before { background: var(--accent); }
-.seal-open h3::before { border: 1px solid var(--text-3); }
-
-.seal ul { margin: 0; padding: 0; list-style: none; }
-
-.seal li {
-  padding: 0.42rem 0;
-  color: var(--text-2);
-  font-size: 1rem;
-}
-
-.seal-note {
-  margin-top: 1.1rem;
-  padding-top: 1.1rem;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   border-top: 1px solid var(--line);
-  font-size: 0.92rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.boundary-plane {
+  padding: 2.25rem 2.25rem 2.25rem 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.boundary-relay {
+  padding: 2.25rem 0 2.25rem 2.25rem;
+}
+
+.boundary-plane h3 {
+  margin: 0 0 1.25rem;
+  color: var(--text);
+  font-size: var(--text-body);
+  font-weight: 620;
+}
+
+.boundary-plane ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.boundary-plane li {
+  padding: 0.55rem 0;
+  border-top: 1px solid var(--line);
+  color: var(--text-2);
+  font-size: var(--text-body);
+  line-height: 1.58;
+}
+
+.boundary-foot {
+  margin-top: auto;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+  font-size: var(--text-sm);
   color: var(--text-3);
 }
 
-.seal-open { background: none; }
+.boundary-seam {
+  position: relative;
+  width: 2.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
 
-/* Prose card: same shell, no status dot, used for the control guarantees. */
-.seal-plain h3::before { display: none; }
+.boundary-seam-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  width: 1px;
+  background: var(--line-2);
+  transform-origin: top center;
+}
 
-.seal p {
-  margin: 0;
-  color: var(--text-2);
-  font-size: 1rem;
-  line-height: 1.65;
+.boundary-seam-label {
+  position: relative;
+  z-index: 1;
+  background: var(--bg-sunk);
+  padding: 0.35rem 0.2rem;
+  font-family: var(--mono);
+  font-size: var(--text-code);
+  color: var(--text-3);
+  letter-spacing: 0.08em;
+}
+
+@media (max-width: 56rem) {
+  .boundary { grid-template-columns: 1fr; }
+  .boundary-plane,
+  .boundary-relay { padding: 1.75rem 0; }
+  .boundary-seam {
+    width: 100%;
+    height: 2rem;
+  }
+  .boundary-seam-line {
+    top: 50%;
+    bottom: auto;
+    left: 0;
+    right: 0;
+    width: auto;
+    height: 1px;
+    transform-origin: left center;
+  }
+  .boundary-seam-label { padding: 0 0.6rem; }
 }
 
 /* --- pricing ------------------------------------------------------------- */
 
 .plan-strip {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
-  gap: 2rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2.5rem;
   margin-top: 3rem;
   padding-top: 2.5rem;
-  position: relative;
-  --rule: 1;
+  border-top: 1px solid var(--line);
 }
 
-.plan-strip::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  height: 1px;
-  background: var(--line);
-  transform: scaleX(var(--rule));
-  transform-origin: left center;
-}
+.plan-strip h3 { font-size: var(--text-body); letter-spacing: -0.012em; margin-bottom: 0.45rem; }
+.plan-strip p { font-size: var(--text-body); color: var(--text-2); margin: 0; }
 
-/* h3 rather than h4 so the heading level does not skip one under the section's h2;
-   the size stays what the h4 was. */
-.plan-strip h3 { font-size: 0.94rem; letter-spacing: -0.01em; margin-bottom: 0.4rem; }
-.plan-strip p { font-size: 0.95rem; color: var(--text-3); margin: 0; }
+@media (max-width: 52rem) {
+  .plan-strip { grid-template-columns: 1fr; gap: 1.75rem; }
+}
 
 /* --- install ------------------------------------------------------------- */
 
-.install-panel .code { margin: 0; padding: 1.1rem 1.2rem; font-size: 0.92rem; background: var(--term-bg); }
+.install-panel .code { margin: 0; padding: 1.15rem 1.25rem; font-size: var(--text-code); background: var(--term-bg); }
 .install-panel pre { border: 0; border-radius: 0; margin: 0; }
 
 .disclose {
-  margin-top: 2.5rem;
+  margin-top: 2.25rem;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--bg-raise);
@@ -1340,7 +1380,7 @@ section.band { background: var(--bg-sunk); border-block: 1px solid var(--line); 
   list-style: none;
   cursor: pointer;
   padding: 1rem 1.3rem;
-  font-size: 0.95rem;
+  font-size: var(--text-sm);
   font-weight: 580;
   color: var(--text);
   display: flex;
@@ -1371,11 +1411,13 @@ section.band { background: var(--bg-sunk); border-block: 1px solid var(--line); 
 .faq-item summary {
   list-style: none;
   cursor: pointer;
-  padding: 1.2rem 3rem 1.2rem 0;
-  font-size: 1rem;
-  font-weight: 570;
+  padding: 1.25rem 3rem 1.25rem 0;
+  font-size: var(--text-body);
+  font-weight: 580;
   letter-spacing: -0.012em;
   position: relative;
+  color: var(--text-2);
+  transition: color var(--d-ui) var(--e-out);
 }
 
 .faq-item summary::-webkit-details-marker { display: none; }
@@ -1384,35 +1426,35 @@ section.band { background: var(--bg-sunk); border-block: 1px solid var(--line); 
   content: "+";
   position: absolute;
   right: 0.6rem;
-  top: 1.15rem;
+  top: 1.2rem;
   font-family: var(--mono);
   color: var(--text-3);
-  transition: transform 0.2s ease;
+  transition: transform var(--d-ui) var(--e-out), color var(--d-ui) var(--e-out);
 }
 
-.faq-item[open] summary::after { content: "\2212"; }
+.faq-item[open] summary::after { content: "\2212"; color: var(--text); }
 .faq-item[open] summary { color: var(--text); }
-.faq-body { padding: 0 3rem 1.4rem 0; font-size: 1.02rem; max-width: 62rem; }
+.faq-body { padding: 0 2rem 1.4rem 0; font-size: var(--text-body); max-width: 44rem; overflow: hidden; }
 .faq-body p { color: var(--text-2); }
 
-/* On a pointer device the answer opens on hover, so reading the whole list costs no
-   clicks. Click still works, and touch keeps the plain <details> behaviour. */
-.faq-item summary:hover { color: var(--text); }
+@media (hover: hover) and (pointer: fine) {
+  .faq-item summary:hover { color: var(--text); }
+}
 
 /* --- close + footer ------------------------------------------------------ */
 
 .close {
   text-align: center;
   border-top: 1px solid var(--line);
-  padding: 7rem 0;
+  padding: 8rem 0;
 }
 
-.close .lede { margin: 0 auto 2rem; }
-.close h2 { font-size: clamp(2rem, 5vw, 3.2rem); letter-spacing: -0.042em; }
+.close .lede { margin: 0 auto 2.2rem; }
+.close h2 { font-size: clamp(2.2rem, 5.2vw, 3.6rem); letter-spacing: -0.042em; }
 
 .site-footer {
   border-top: 1px solid var(--line);
-  padding: 3.5rem 0 4rem;
+  padding: 3.75rem 0 4.25rem;
   background: var(--bg-sunk);
 }
 
@@ -1425,7 +1467,7 @@ section.band { background: var(--bg-sunk); border-block: 1px solid var(--line); 
 
 .footer-brand p {
   margin-top: 0.9rem;
-  font-size: 0.92rem;
+  font-size: var(--text-sm);
   color: var(--text-3);
   max-width: 22rem;
 }
@@ -1434,42 +1476,29 @@ section.band { background: var(--bg-sunk); border-block: 1px solid var(--line); 
 
 .footer-col h2 {
   font-family: var(--mono);
-  font-size: 0.72rem;
-  letter-spacing: 0.11em;
-  text-transform: uppercase;
+  font-size: var(--text-code);
+  letter-spacing: 0.06em;
   color: var(--text-3);
   font-weight: 500;
   margin: 0 0 0.35rem;
 }
 
 .footer-col a {
-  font-size: 0.94rem;
+  font-size: var(--text-sm);
   color: var(--text-2);
   text-decoration: none;
+  transition: color var(--d-ui) var(--e-out);
 }
 
-.footer-col a:hover { color: var(--text); }
-
-/* src/landing-motion.js wraps the label of these links in two stacked copies and
-   slides both up on hover, so the word leaves and returns rather than changing
-   colour. The second copy is parked exactly one line below the first. */
-.footer-col a,
-.nav-links > a:not(.btn):not(.nav-ghost) { position: relative; }
-
-.hov-out {
-  position: absolute;
-  left: 0;
-  top: 100%;
-  color: var(--text);
+@media (hover: hover) and (pointer: fine) {
+  .footer-col a:hover { color: var(--text); }
 }
 
-/* The docs shell renders a plain <footer class="site-footer"> with bare
-   paragraphs instead of the landing page's grid. */
 .site-footer > p {
   max-width: var(--wrap);
   margin: 0.5rem auto;
   padding: 0 1.5rem;
-  font-size: 0.85rem;
+  font-size: var(--text-sm);
   color: var(--text-3);
 }
 
@@ -1481,90 +1510,42 @@ section.band { background: var(--bg-sunk); border-block: 1px solid var(--line); 
   .footer-brand { grid-column: 1 / -1; }
 }
 
-/* --- motion staging ------------------------------------------------------
-   Everything that animates in is hidden by CSS *before* JS runs and revealed by
-   the same code that animates it, so there is no flash of unstyled entrance. The
-   gate is a class that JS itself adds, which means a browser with JS off, or a
-   motion module that throws, never sees these rules at all and gets the whole
-   page painted normally. src/motion.js removes it, and an inline failsafe in the
-   document head removes it on a timer if the module never arrives.
-   ------------------------------------------------------------------------- */
+@media (max-width: 48rem) {
+  .hero { padding: 3.5rem 0 3.25rem; }
+  .hero-inner h1 { font-size: clamp(2.4rem, 11vw, 3.2rem); margin-bottom: 1rem; }
+  .hero-cmd {
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    border-radius: var(--radius);
+    padding: 0.7rem 0.85rem;
+    gap: 0.65rem;
+    text-align: left;
+  }
+  .hero-cmd code {
+    white-space: normal;
+    overflow: visible;
+    flex: 1 1 12rem;
+    line-height: 1.4;
+  }
+  .install-panel pre {
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .stage { margin-top: 2.5rem; }
+  .close { padding: 5rem 0; }
+}
+
+/* --- motion staging ------------------------------------------------------ */
 
 .motion-pending [data-anim] { opacity: 0; }
-.motion-pending [data-anim="rise"] { transform: translateY(1.4rem); }
-.motion-pending [data-anim="rule"] { transform: scaleX(0); }
-.motion-pending [data-anim="media"] { clip-path: inset(0 0 100% 0); }
+.motion-pending [data-anim="rise"] { transform: translateY(1rem); }
+.motion-pending [data-anim="media"] { clip-path: inset(0 0 12% 0); opacity: 0; }
 .motion-pending .marquee-track { opacity: 0; }
 
-/* A split line is moved out of an overflow-clipped wrapper rather than faded.
-   SplitText writes the wrapper; this gives it somewhere to clip to and the
-   descender room that stops g and y losing their tails on the way up. */
-[data-split] { will-change: transform; }
 .split-line { overflow: hidden; padding-bottom: 0.06em; }
-.split-mask { display: block; overflow: hidden; }
 
-/* Rules that draw themselves rather than fading in. */
-[data-anim="rule"] { transform-origin: left center; }
-
-/* --- pointer layer -------------------------------------------------------
-   Desktop only, and attached by src/motion.js behind a (hover: hover) query, so
-   a touch device never loads or pays for any of it.
-   ------------------------------------------------------------------------- */
-
-.cursor {
-  position: fixed;
-  top: 0;
-  left: 0;
-  z-index: 90;
-  width: 2.25rem;
-  height: 2.25rem;
-  margin: -1.125rem 0 0 -1.125rem;
-  border: 1px solid var(--control-line);
-  border-radius: 50%;
-  pointer-events: none;
-  opacity: 0;
-  display: grid;
-  place-items: center;
-  font-family: var(--mono);
-  font-size: 0.58rem;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--accent-fg);
-  mix-blend-mode: difference;
-}
-
-.cursor-label { opacity: 0; white-space: nowrap; }
-
-/* Set only once the replacement ring and dot are in the document, so a motion
-   module that never loaded cannot leave the page without a pointer. */
-.has-cursor,
-.has-cursor a,
-.has-cursor button,
-.has-cursor summary { cursor: none; }
-
-.cursor-dot {
-  position: fixed;
-  top: 0;
-  left: 0;
-  z-index: 91;
-  width: 0.3rem;
-  height: 0.3rem;
-  margin: -0.15rem 0 0 -0.15rem;
-  border-radius: 50%;
-  background: var(--accent);
-  pointer-events: none;
-  opacity: 0;
-}
-
-/* Tilt needs a perspective ancestor, and the tilted child needs its own plane
-   or its shadow flattens against the card. */
-.tilt-wrap { perspective: 1100px; }
-.tilt { transform-style: preserve-3d; will-change: transform; }
-
-/* --- scroll progress -----------------------------------------------------
-   A single hairline under the sticky header, scrubbed against document
-   progress. It is decorative: nothing depends on reading it.
-   ------------------------------------------------------------------------- */
+/* --- scroll progress ----------------------------------------------------- */
 
 .scroll-rule {
   position: absolute;
@@ -1578,22 +1559,16 @@ section.band { background: var(--bg-sunk); border-block: 1px solid var(--line); 
   pointer-events: none;
 }
 
-/* --- pinned set piece ----------------------------------------------------
-   The stage is the page's one pinned, scrubbed sequence: scrolling it plays the
-   sync loop out step by step instead of a timer doing it behind your back. The
-   pin is only taken on a wide viewport with motion allowed; everywhere else the
-   scene keeps its original self-advancing timer and the section scrolls
-   normally.
-   ------------------------------------------------------------------------- */
+/* --- pinned set piece ---------------------------------------------------- */
 
 .stage-pin { position: relative; }
 .stage-progress {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
-  bottom: -2.25rem;
-  width: 7rem;
-  height: 1px;
+  bottom: -2rem;
+  width: 8rem;
+  height: 2px;
   background: var(--line);
   opacity: 0;
 }
@@ -2023,8 +1998,8 @@ main:not(.docs-layout):not(#main) {
     clip-path: none;
   }
 
-  .cursor, .cursor-dot, .scroll-rule, .stage-progress { display: none; }
-  .tilt { transform: none !important; }
+  .scroll-rule, .stage-progress { display: none; }
+  .hero-canvas { display: none; }
 
   .scene .add,
   .scene .log-line,
@@ -2033,7 +2008,7 @@ main:not(.docs-layout):not(#main) {
   .scene .caret { display: none; }
   .scene .packet { opacity: 1; }
   .scene .proposal { border-color: var(--accent); background: var(--accent-soft); }
-  .scene .badge-pending { color: var(--accent); }
+  .scene .proposal-status { color: var(--accent); }
   .scene .note-before { display: none; }
   .scene .note-after { display: block; color: var(--accent); }
   .scene-toggle { display: none; }
