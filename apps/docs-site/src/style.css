@@ -171,8 +171,12 @@ h2 {
 h3 { font-size: var(--text-body); font-weight: 620; letter-spacing: -0.015em; }
 h4 { font-size: var(--text-sm); font-weight: 620; letter-spacing: -0.01em; }
 
-p { margin: 0 0 1rem; color: var(--text-2); }
+p { margin: 0 0 1rem; color: var(--text-2); text-wrap: pretty; }
 p:last-child { margin-bottom: 0; }
+
+a, button, summary { touch-action: manipulation; }
+
+section[id] { scroll-margin-top: 5rem; }
 
 a { color: var(--text); text-decoration-color: var(--line-2); text-underline-offset: 0.22em; }
 a:hover { text-decoration-color: currentColor; }
