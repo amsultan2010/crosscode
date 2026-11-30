@@ -81,7 +81,7 @@ if (scene) {
   const TIMINGS = [700, 1700, 1950, 1500, 3000, 2400];
   const TAB_FOR_STEP = { 1: 1, 2: 2, 3: 3, 4: 4, 5: 4, done: 4 };
 
-  let step = 0;
+  let step = 1;
   let timer = null;
   let onScreen = false;
   let userPaused = false;
@@ -174,6 +174,7 @@ if (scene) {
     step = "done";
     paint();
   } else {
+    paint();
     const sceneObserver = new IntersectionObserver(
       (entries) => {
         onScreen = entries[0].isIntersecting;
